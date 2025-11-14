@@ -1,0 +1,576 @@
+<html>
+<head>
+    <title>.:: Modelo de Predicción ::.</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        table { border-collapse: collapse; margin: 20px 0; }
+        table, th, td { border: 1px solid #ddd; padding: 10px; }
+        th { background-color: #4CAF50; color: white; }
+        button { padding: 10px 20px; background-color: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #45a049; }
+        .error { color: red; padding: 8px; border: 1px solid #f00; background: #fee; margin-bottom: 10px; }
+        #container, #container-pie { min-height: 400px; margin: 20px 0; }
+        .metrics-table { margin-top: 20px; background-color: #f9f9f9; width: 100%; }
+        .rf-header { background-color: #4CAF50; color: white; }
+        .svm-header { background-color: #FF9800; color: white; }
+    </style>
+</head>
+<body>
+    {% if error %}
+        <div class="error">
+            <strong>Error:</strong> {{ error }}
+        </div>
+    {% endif %}
+
+    <form action="{% url 'ml:prediccion' %}" method="post">
+        {% csrf_token %}
+        <h3>Esta es una aplicación Django que incluye un modelo de predicción</h3>
+        
+        <p>&nbsp;</p>
+        <button type="submit">Predecir</button>
+        <p>&nbsp;</p>
+        <p>&nbsp;</p>
+        
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Valor Real:</th>
+                    <td>{{ test}}</td>
+                </tr>
+                <tr>
+                    <th>Valor Predicción RF: </th>
+                    <td>{{ prediction_rf}}</td>
+                </tr>
+                <tr>
+                    <th>Valor Predicción SVM: </th>
+                    <td>{{ prediction_svm}}</td>
+                </tr>
+            </thead>
+        </table>
+    </form>
+
+    <!-- Tablas de Métricas Random Forest y SVM -->
+    {% if accuracy_rf %}
+        <table class="metrics-table">
+            <thead>
+                <tr class="rf-header">
+                    <th colspan="2">Random Forest - Métricas de Clasificación</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Accuracy:</strong></td>
+                    <td>{{ accuracy_rf }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Precisión:</strong></td>
+                    <td>{{ precision_rf }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Recall:</strong></td>
+                    <td>{{ recall_rf }}</td>
+                </tr>
+                <tr>
+                    <td><strong>F1-Score:</strong></td>
+                    <td>{{ f1_score_rf }}</td>
+                </tr>
+            </tbody>
+        </table>
+    {% endif %}
+
+    {% if accuracy_svm %}
+        <table class="metrics-table">
+            <thead>
+                <tr class="svm-header">
+                    <th colspan="2">SVM - Métricas de Clasificación</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Accuracy:</strong></td>
+                    <td>{{ accuracy_svm }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Precisión:</strong></td>
+                    <td>{{ precision_svm }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Recall:</strong></td>
+                    <td>{{ recall_svm }}</td>
+                </tr>
+                <tr>
+                    <td><strong>F1-Score:</strong></td>
+                    <td>{{ f1_score_svm }}</td>
+                </tr>
+            </tbody>
+        </table>
+    {% endif %}
+
+     <!-- Gráfica Highcharts Scatter (Dispersión) - Random Forest -->
+     {% if prediction_rf %}
+     <div class="row">
+        <p>&nbsp;</p>
+        <h4>Gráfica Scatter - Random Forest</h4>
+        <div class="col-md-12">
+        <div class="main-card mb-3 card">
+
+            <script src="https://code.highcharts.com/highcharts.js"></script>
+            <script src="https://code.highcharts.com/modules/series-label.js"></script>
+            <script src="https://code.highcharts.com/modules/exporting.js"></script>
+            <script src="https://code.highcharts.com/modules/export-data.js"></script>
+            <script src="https://code.highcharts.com/modules/accessibility.js"></script>
+
+            <figure class="highcharts-figure">
+                <div id="container"></div>
+            </figure>
+
+            {% comment %} Insertar JSON seguro en el DOM para evitar problemas de comillas {% endcomment %}
+            {{ test|json_script:"test-data" }}
+            {{ prediction_rf|json_script:"prediction-rf-data" }}
+            
+            <script type="text/javascript">
+                // Configurar colores globales
+                Highcharts.setOptions({
+                    colors: [
+                        'rgba(76, 175, 80, 0.5)', 
+                        'rgba(244, 67, 54, 0.5)'
+                    ]
+                });
+
+                // Obtener arrays JSON seguros
+                const testData = JSON.parse(document.getElementById('test-data').textContent);
+                const predictionRFData = JSON.parse(document.getElementById('prediction-rf-data').textContent);
+
+                // Crear datos para scatter: índice vs valor real, índice vs predicción
+                const scatterAciertosRF = [];
+                const scatterErroresRF = [];
+
+                for (let i = 0; i < testData.length; i++) {
+                    if (testData[i] === predictionRFData[i]) {
+                        scatterAciertosRF.push([i, testData[i]]);
+                    } else {
+                        scatterErroresRF.push([i, testData[i]]);
+                    }
+                }
+
+                // Series para scatter
+                const seriesRF = [
+                    {
+                        name: 'Aciertos',
+                        id: 'aciertos-rf',
+                        data: scatterAciertosRF,
+                        marker: {
+                            symbol: 'circle',
+                            radius: 6
+                        }
+                    },
+                    {
+                        name: 'Errores',
+                        id: 'errores-rf',
+                        data: scatterErroresRF,
+                        marker: {
+                            symbol: 'triangle',
+                            radius: 6
+                        }
+                    }
+                ];
+
+                Highcharts.chart('container', {
+                    chart: {
+                        type: 'scatter',
+                        zooming: {
+                            type: 'xy'
+                        }
+                    },
+                    title: {
+                        text: 'Random Forest - Comparación: Valores Reales VS Predicciones'
+                    },
+                    subtitle: {
+                        text: 'Modelo de Predicción de Colocación Universitaria'
+                    },
+                    xAxis: {
+                        title: {
+                            text: 'Índice de Predicción'
+                        },
+                        startOnTick: true,
+                        endOnTick: true,
+                        showLastLabel: true
+                    },
+                    yAxis: {
+                        title: {
+                            text: 'Valor (0 = No colocado, 1 = Colocado)'
+                        },
+                        min: -0.1,
+                        max: 1.1
+                    },
+                    legend: {
+                        enabled: true
+                    },
+                    plotOptions: {
+                        scatter: {
+                            marker: {
+                                radius: 5,
+                                states: {
+                                    hover: {
+                                        enabled: true,
+                                        lineColor: 'rgb(100,100,100)'
+                                    }
+                                }
+                            },
+                            states: {
+                                hover: {
+                                    marker: {
+                                        enabled: true
+                                    }
+                                }
+                            },
+                            jitter: {
+                                x: 0.005
+                            }
+                        }
+                    },
+                    tooltip: {
+                        pointFormat: 'Índice: {point.x} <br/> Valor: {point.y}'
+                    },
+                    series: seriesRF
+                });
+            </script>
+            </div>
+        </div>
+    </div>
+    <!-- Fin gráfica Scatter Random Forest -->
+    {% endif %}
+
+    <!-- Gráfica Highcharts Scatter (Dispersión) - SVM -->
+    {% if prediction_svm %}
+    <div class="row">
+        <p>&nbsp;</p>
+        <h4>Gráfica Scatter - SVM</h4>
+        <div class="col-md-12">
+        <div class="main-card mb-3 card">
+
+            <figure class="highcharts-figure">
+                <div id="container-svm"></div>
+            </figure>
+
+            {{ test|json_script:"test-data-svm" }}
+            {{ prediction_svm|json_script:"prediction-svm-data" }}
+            
+            <script type="text/javascript">
+                // Obtener arrays JSON seguros
+                const testDataSVM = JSON.parse(document.getElementById('test-data-svm').textContent);
+                const predictionSVMData = JSON.parse(document.getElementById('prediction-svm-data').textContent);
+
+                // Crear datos para scatter
+                const scatterAciertrosSVM = [];
+                const scatterErroresSVM = [];
+
+                for (let i = 0; i < testDataSVM.length; i++) {
+                    if (testDataSVM[i] === predictionSVMData[i]) {
+                        scatterAciertrosSVM.push([i, testDataSVM[i]]);
+                    } else {
+                        scatterErroresSVM.push([i, testDataSVM[i]]);
+                    }
+                }
+
+                // Series para scatter
+                const seriesSVM = [
+                    {
+                        name: 'Aciertos',
+                        id: 'aciertos-svm',
+                        data: scatterAciertrosSVM,
+                        marker: {
+                            symbol: 'circle',
+                            radius: 6
+                        }
+                    },
+                    {
+                        name: 'Errores',
+                        id: 'errores-svm',
+                        data: scatterErroresSVM,
+                        marker: {
+                            symbol: 'triangle',
+                            radius: 6
+                        }
+                    }
+                ];
+
+                Highcharts.chart('container-svm', {
+                    chart: {
+                        type: 'scatter',
+                        zooming: {
+                            type: 'xy'
+                        }
+                    },
+                    title: {
+                        text: 'SVM - Comparación: Valores Reales VS Predicciones'
+                    },
+                    subtitle: {
+                        text: 'Modelo de Predicción de Colocación Universitaria'
+                    },
+                    xAxis: {
+                        title: {
+                            text: 'Índice de Predicción'
+                        },
+                        startOnTick: true,
+                        endOnTick: true,
+                        showLastLabel: true
+                    },
+                    yAxis: {
+                        title: {
+                            text: 'Valor (0 = No colocado, 1 = Colocado)'
+                        },
+                        min: -0.1,
+                        max: 1.1
+                    },
+                    legend: {
+                        enabled: true
+                    },
+                    plotOptions: {
+                        scatter: {
+                            marker: {
+                                radius: 5,
+                                states: {
+                                    hover: {
+                                        enabled: true,
+                                        lineColor: 'rgb(100,100,100)'
+                                    }
+                                }
+                            },
+                            states: {
+                                hover: {
+                                    marker: {
+                                        enabled: true
+                                    }
+                                }
+                            },
+                            jitter: {
+                                x: 0.005
+                            }
+                        }
+                    },
+                    tooltip: {
+                        pointFormat: 'Índice: {point.x} <br/> Valor: {point.y}'
+                    },
+                    series: seriesSVM
+                });
+            </script>
+            </div>
+        </div>
+    </div>
+    <!-- Fin gráfica Scatter SVM -->
+    {% endif %}
+
+    <!-- Gráfica Highcharts Pastel (Pie Chart) - Random Forest -->
+    {% if prediction_rf %}
+    <div class="row">
+        <p>&nbsp;</p>
+        <h4>Gráfica Pastel - Random Forest</h4>
+        <div class="col-md-12">
+        <div class="main-card mb-3 card">
+
+            <figure class="highcharts-figure">
+                <div id="container-pie-rf"></div>
+            </figure>
+
+            <script type="text/javascript">
+                // obtener arrays JSON seguros
+                const testDataPieRF = JSON.parse(document.getElementById('test-data').textContent);
+                const predictionPieRF = JSON.parse(document.getElementById('prediction-rf-data').textContent);
+
+                // Calcular aciertos y errores
+                let aciertosRF = 0;
+                let erroresRF = 0;
+
+                for (let i = 0; i < testDataPieRF.length; i++) {
+                    if (testDataPieRF[i] === predictionPieRF[i]) {
+                        aciertosRF++;
+                    } else {
+                        erroresRF++;
+                    }
+                }
+
+                // Calcular porcentajes
+                const totalRF = aciertosRF + erroresRF;
+                const porcentajeAciertosRF = ((aciertosRF / totalRF) * 100).toFixed(2);
+                const porcentajeErroresRF = ((erroresRF / totalRF) * 100).toFixed(2);
+
+                Highcharts.chart('container-pie-rf', {
+                    chart: {
+                        type: 'pie',
+                        zooming: {
+                            type: 'xy'
+                        },
+                        panning: {
+                            enabled: true,
+                            type: 'xy'
+                        },
+                        panKey: 'shift'
+                    },
+                    title: {
+                        text: 'Random Forest - Precisión del Modelo'
+                    },
+                    tooltip: {
+                        valueSuffix: '%'
+                    },
+                    subtitle: {
+                        text: 'Comparación entre predicciones correctas e incorrectas'
+                    },
+                    plotOptions: {
+                        pie: {
+                            allowPointSelect: true,
+                            cursor: 'pointer',
+                            dataLabels: [{
+                                enabled: true,
+                                distance: 20
+                            }, {
+                                enabled: true,
+                                distance: -40,
+                                format: '{point.percentage:.1f}%',
+                                style: {
+                                    fontSize: '1.2em',
+                                    textOutline: 'none',
+                                    opacity: 0.7
+                                },
+                                filter: {
+                                    operator: '>',
+                                    property: 'percentage',
+                                    value: 10
+                                }
+                            }]
+                        }
+                    },
+                    series: [
+                        {
+                            name: 'Porcentaje',
+                            colorByPoint: true,
+                            data: [
+                                {
+                                    name: 'Aciertos',
+                                    y: parseFloat(porcentajeAciertosRF),
+                                    sliced: true,
+                                    selected: true
+                                },
+                                {
+                                    name: 'Errores',
+                                    y: parseFloat(porcentajeErroresRF)
+                                }
+                            ]
+                        }
+                    ]
+                });
+            </script>
+            </div>
+        </div>
+    </div>
+    <!-- Fin gráfica Pastel Random Forest -->
+    {% endif %}
+
+    <!-- Gráfica Highcharts Pastel (Pie Chart) - SVM -->
+    {% if prediction_svm %}
+    <div class="row">
+        <p>&nbsp;</p>
+        <h4>Gráfica Pastel - SVM</h4>
+        <div class="col-md-12">
+        <div class="main-card mb-3 card">
+
+            <figure class="highcharts-figure">
+                <div id="container-pie-svm"></div>
+            </figure>
+
+            <script type="text/javascript">
+                // obtener arrays JSON seguros
+                const testDataPieSVM = JSON.parse(document.getElementById('test-data-svm').textContent);
+                const predictionPieSVM = JSON.parse(document.getElementById('prediction-svm-data').textContent);
+
+                // Calcular aciertos y errores
+                let aciertrosSVM = 0;
+                let erroresSVM = 0;
+
+                for (let i = 0; i < testDataPieSVM.length; i++) {
+                    if (testDataPieSVM[i] === predictionPieSVM[i]) {
+                        aciertrosSVM++;
+                    } else {
+                        erroresSVM++;
+                    }
+                }
+
+                // Calcular porcentajes
+                const totalSVM = aciertrosSVM + erroresSVM;
+                const porcentajeAciertrosSVM = ((aciertrosSVM / totalSVM) * 100).toFixed(2);
+                const porcentajeErroresSVM = ((erroresSVM / totalSVM) * 100).toFixed(2);
+
+                Highcharts.chart('container-pie-svm', {
+                    chart: {
+                        type: 'pie',
+                        zooming: {
+                            type: 'xy'
+                        },
+                        panning: {
+                            enabled: true,
+                            type: 'xy'
+                        },
+                        panKey: 'shift'
+                    },
+                    title: {
+                        text: 'SVM - Precisión del Modelo'
+                    },
+                    tooltip: {
+                        valueSuffix: '%'
+                    },
+                    subtitle: {
+                        text: 'Comparación entre predicciones correctas e incorrectas'
+                    },
+                    plotOptions: {
+                        pie: {
+                            allowPointSelect: true,
+                            cursor: 'pointer',
+                            dataLabels: [{
+                                enabled: true,
+                                distance: 20
+                            }, {
+                                enabled: true,
+                                distance: -40,
+                                format: '{point.percentage:.1f}%',
+                                style: {
+                                    fontSize: '1.2em',
+                                    textOutline: 'none',
+                                    opacity: 0.7
+                                },
+                                filter: {
+                                    operator: '>',
+                                    property: 'percentage',
+                                    value: 10
+                                }
+                            }]
+                        }
+                    },
+                    series: [
+                        {
+                            name: 'Porcentaje',
+                            colorByPoint: true,
+                            data: [
+                                {
+                                    name: 'Aciertos',
+                                    y: parseFloat(porcentajeAciertrosSVM),
+                                    sliced: true,
+                                    selected: true
+                                },
+                                {
+                                    name: 'Errores',
+                                    y: parseFloat(porcentajeErroresSVM)
+                                }
+                            ]
+                        }
+                    ]
+                });
+            </script>
+            </div>
+        </div>
+    </div>
+    <!-- Fin gráfica Pastel SVM -->
+    {% endif %}
+    
+</body>
+</html>

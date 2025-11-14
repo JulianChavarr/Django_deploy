@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtualenv
+env/
+venv/
+.venv/
+
+# Django
+*.sqlite3
+media/
+staticfiles/
+local_settings.py
+data/*.csv
+
+# IDEs
+.vscode/
+.idea/
+
+# Byte-compiled
+*.pyc
